@@ -9,10 +9,20 @@
   </head>
 
   <body>
+    <div id="f_dot_menu_container" class="hidden">
+      <a id="f_dot_link" class="baton" style="display: none;">f_dot</a>
+      <a id="projector_link">projector</a>
+      <a id="editor_link">editor</a>
+      <a id="history_link">history</a>
+    </div>
     <div id="f_dot_menu_button">&int; ( &#120097; &#120108; &#120113; )</div>
-    <canvas id="gl-canvas" width="640" height="480"></canvas>
-    <pre id="display"></pre>
-    <div id="controls"></div>
+    <div id="f_dot_contents">
+      <pre id="display"></pre>
+      <div id="browser_container" style="display: none;">
+        <iframe id="browser" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+      </div>
+      <div id="controls"></div>
+    </div>
   </body>
 
 </html>

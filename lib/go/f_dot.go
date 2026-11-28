@@ -32,6 +32,7 @@ var upgrader = websocket.Upgrader{
 }
 
 var indexHtmlTemplate = template.Must(template.New("").Parse("<html></html>"))
+var projectorHtmlTemplate = template.Must(template.New("").Parse("<html></html>"))
 
 var displayFileName = "display"
 var controlsFileName = "controls"
@@ -154,21 +155,15 @@ func html(w http.ResponseWriter, req *http.Request) {
   indexHtmlTemplate.Execute(w, struct{}{})
 }
 
+func projector(w http.ResponseWriter, req *http.Request) {
+  projectorHtmlTemplate.Execute(w, struct{}{})
+}
+
 func javascript(w http.ResponseWriter, req *http.Request) {
   fileName := path.Base(req.URL.Path)
   w.Header().Set("Content-Type", "application/javascript; charset=UTF-8")
 
   http.ServeFile(w, req, pathForFilename("javascript/"+fileName))
-  // log.Print("rendering javascript: ", fileName)
-  // fileTemplate := template.Must(template.ParseFiles(pathForFilename("javascript/"+fileName)))
-
-  // err := fileTemplate.Execute(w, struct{}{})
-
-  // if err != nil {
-  //   log.Println("error:", err)
-  //   http.Error(w, "template parse error", http.StatusInternalServerError)
-  //   return
-  // }
 }
 
 func stylesheets(w http.ResponseWriter, req *http.Request) {
@@ -176,7 +171,6 @@ func stylesheets(w http.ResponseWriter, req *http.Request) {
   w.Header().Set("Content-Type", "text/css; charset=UTF-8")
 
   http.ServeFile(w, req, pathForFilename("stylesheets/"+fileName))
-
 }
 
 func ready() {
@@ -207,6 +201,8 @@ func handler(wr http.ResponseWriter, req *http.Request) {
     ready()
   } else if req.URL.Path == "/" {
     html(wr, req)
+  } else if req.URL.Path == "/projector" {
+    projector(wr, req)
   } else if strings.Contains(req.URL.Path, "/javascript/") {
     javascript(wr, req)
   }  else if strings.Contains(req.URL.Path, "/stylesheets/") {
@@ -224,15 +220,9 @@ func pathForFilename(f string) string {
   return filepath.Dir(path)+"/"+f
 }
 
-func serveJavascript() {
-  mux := http.NewServeMux()
-  // Serve everything inside ./javascript under the /javascript/ URL path
-  fs := http.FileServer(http.Dir("./javascript"))
-  mux.Handle("/javascript/", http.StripPrefix("/javascript/", fs))
-}
-
 func main() {
   indexHtmlTemplate = template.Must(template.ParseFiles(pathForFilename("index.html")))
+  projectorHtmlTemplate = template.Must(template.ParseFiles(pathForFilename("projector.html")))
   http.ListenAndServe(
     "0.0.0.0:"+port,
     h2c.NewHandler(

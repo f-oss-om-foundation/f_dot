@@ -161,6 +161,8 @@ module FDot
         puts "(#{File.join(go_directory, "index.html")}, #{FDot::Based.f_dot_space_path})"
         FileUtils.cp(File.join(go_directory, "index.html"), FDot::Based.f_dot_space_path)
 
+        FileUtils.cp(File.join(go_directory, "projector.html"), FDot::Based.f_dot_space_path)
+
         puts "ensure .f_dot/javascript directory exists:"
         puts "(#{File.join(go_directory, "javascript")}, #{FDot::Based.f_dot_space_path})"
         FileUtils.cp_r(File.join(go_directory, "javascript"), FDot::Based.f_dot_space_path)
