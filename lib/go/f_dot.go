@@ -16,8 +16,8 @@ import (
   "strings"
   // "time"
   "path"
-  "sync"
   "path/filepath"
+  "sync"
   "github.com/gorilla/websocket"
   "golang.org/x/net/http2"
   "golang.org/x/net/http2/h2c"
@@ -32,7 +32,6 @@ var upgrader = websocket.Upgrader{
 }
 
 var indexHtmlTemplate = template.Must(template.New("").Parse("<html></html>"))
-var projectorHtmlTemplate = template.Must(template.New("").Parse("<html></html>"))
 
 var displayFileName = "display"
 var controlsFileName = "controls"
@@ -152,14 +151,12 @@ func render(w http.ResponseWriter, req *http.Request) {
 }
 
 func html(w http.ResponseWriter, req *http.Request) {
-  indexHtmlTemplate.Execute(w, struct{}{})
-}
-
-func projector(w http.ResponseWriter, req *http.Request) {
-  projectorHtmlTemplate.Execute(w, struct{}{})
+  log.Print("serve html:", req.URL.Path)
+  indexHtmlTemplate.Execute(w, struct {}{})
 }
 
 func javascript(w http.ResponseWriter, req *http.Request) {
+  log.Print("serve javascript:", req.URL.Path)
   fileName := path.Base(req.URL.Path)
   w.Header().Set("Content-Type", "application/javascript; charset=UTF-8")
 
@@ -167,10 +164,23 @@ func javascript(w http.ResponseWriter, req *http.Request) {
 }
 
 func stylesheets(w http.ResponseWriter, req *http.Request) {
+  log.Print("serve stylesheets:", req.URL.Path)
   fileName := path.Base(req.URL.Path)
   w.Header().Set("Content-Type", "text/css; charset=UTF-8")
 
   http.ServeFile(w, req, pathForFilename("stylesheets/"+fileName))
+}
+
+func canvas(w http.ResponseWriter, req *http.Request) {
+  log.Print("serve canvas:", req.URL.Path)
+  parts := strings.Split(req.URL.Path, "/canvas/")
+  if len(parts) > 0 {
+		last := parts[len(parts)-1]
+		w.Header().Set("Content-Type", "application/javascript; charset=UTF-8")
+    http.ServeFile(w, req, pathForCanvasRequest(last))
+	} else {
+    panic("invalid canvas request!")
+  }
 }
 
 func ready() {
@@ -201,12 +211,12 @@ func handler(wr http.ResponseWriter, req *http.Request) {
     ready()
   } else if req.URL.Path == "/" {
     html(wr, req)
-  } else if req.URL.Path == "/projector" {
-    projector(wr, req)
   } else if strings.Contains(req.URL.Path, "/javascript/") {
     javascript(wr, req)
   }  else if strings.Contains(req.URL.Path, "/stylesheets/") {
     stylesheets(wr, req)
+  }  else if strings.Contains(req.URL.Path, "/canvas/") {
+    canvas(wr, req)
   }
 }
 
@@ -215,16 +225,30 @@ func pathForFilename(f string) string {
   if err != nil {
     log.Fatal(err)
   }
-  log.Print("running in ", path)
 
-  return filepath.Dir(path)+"/"+f
+  return filepath.Join(filepath.Dir(path), f)
+}
+
+func pathForCanvasRequest(path string) string {
+  return filepath.Join(ensureLocalThreejs(), path) 
+}
+
+func ensureLocalThreejs() string {
+  local_threejs, exists := os.LookupEnv("LOCAL_THREEJS")
+  if !exists {
+		panic("LOCAL_THREEJS is not set")
+	}
+
+  return local_threejs
 }
 
 func main() {
   indexHtmlTemplate = template.Must(template.ParseFiles(pathForFilename("index.html")))
-  projectorHtmlTemplate = template.Must(template.ParseFiles(pathForFilename("projector.html")))
+  ensureLocalThreejs()
   http.ListenAndServe(
-    "0.0.0.0:"+port,
+    // disable lan access
+    // "0.0.0.0:"+port,
+    ":"+port,
     h2c.NewHandler(
       http.HandlerFunc(handler),
       &http2.Server{},

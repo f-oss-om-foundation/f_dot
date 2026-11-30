@@ -54,8 +54,15 @@ module FDot
         self.original_stdout = $stdout
         $stdout.reopen(self.class.path_for_file(:display), "w")
         $stdout.sync = true
+
+        raise "missing ENV['LOCAL_THREEJS']!" if ENV["LOCAL_THREEJS"].nil? ||
+          !Dir.exist?(ENV["LOCAL_THREEJS"])
+
         self.ws_thread = Thread.new do
-          system("#{go_server_path} > #{go_server_path}.log 2>&1")
+          puts "LOCAL_THREEJS=#{ENV["LOCAL_THREEJS"]} #{go_server_path} > #{go_server_path}.log 2>&1".split(" ").join("\n")
+          system(
+            "LOCAL_THREEJS=#{ENV["LOCAL_THREEJS"]} #{go_server_path} > #{go_server_path}.log 2>&1"
+          )
         end
       end
 
@@ -160,8 +167,6 @@ module FDot
         puts "ensure index.html exists in .f_dot directory:"
         puts "(#{File.join(go_directory, "index.html")}, #{FDot::Based.f_dot_space_path})"
         FileUtils.cp(File.join(go_directory, "index.html"), FDot::Based.f_dot_space_path)
-
-        FileUtils.cp(File.join(go_directory, "projector.html"), FDot::Based.f_dot_space_path)
 
         puts "ensure .f_dot/javascript directory exists:"
         puts "(#{File.join(go_directory, "javascript")}, #{FDot::Based.f_dot_space_path})"

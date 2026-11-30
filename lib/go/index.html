@@ -1,13 +1,20 @@
 <!doctype html>
 <html lang="en">
-
   <head>
     <meta charset="UTF-8">
     <title>f_dot</title>
-    <script type="module" src="javascript/entry.js"></script>
     <link rel="stylesheet" href="stylesheets/f_dot_go.css">
+    <link rel="stylesheet" href="stylesheets/canvas.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/canvas/build/three.module.js",
+          "three/addons/": "/canvas/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="javascript/entry.js"></script>
   </head>
-
   <body>
     <div id="f_dot_menu_container" class="hidden">
       <a id="f_dot_link" class="baton" style="display: none;">f_dot</a>
@@ -16,6 +23,8 @@
       <a id="history_link">history</a>
     </div>
     <div id="f_dot_menu_button">&int; ( &#120097; &#120108; &#120113; )</div>
+    <div id="canvas" style="display: none;">
+    </div>
     <div id="f_dot_contents">
       <pre id="display"></pre>
       <div id="browser_container" style="display: none;">
