@@ -19,11 +19,7 @@ import (
   "path/filepath"
   "sync"
   "github.com/gorilla/websocket"
-  "golang.org/x/net/http2"
-  "golang.org/x/net/http2/h2c"
 )
-
-var port = "8080"
 
 var upgrader = websocket.Upgrader{
   CheckOrigin: func(*http.Request) bool {
@@ -35,6 +31,7 @@ var indexHtmlTemplate = template.Must(template.New("").Parse("<html></html>"))
 
 var displayFileName = "display"
 var controlsFileName = "controls"
+var projectorFileName = "projector"
 var inputFileName = "input"
 var connManager = newConnManager()
 
@@ -79,8 +76,8 @@ func writeDisplay(displayFileData []byte) {
   connManager.broadcast(displayFileData)
 }
 
-func render(w http.ResponseWriter, req *http.Request) {
-  log.Print("starting render:", req)
+func renderWebsockets(w http.ResponseWriter, req *http.Request) {
+  log.Print("starting renderWebsockets:", req)
   c, err := upgrader.Upgrade(w, req, nil)
   if err != nil {
     log.Print("upgrade:", err)
@@ -200,23 +197,13 @@ func ready() {
   } else {
     connManager.broadcast([]byte(controlsFileData))
   }
-}
 
-func handler(wr http.ResponseWriter, req *http.Request) {
-  defer req.Body.Close()
-
-  if websocket.IsWebSocketUpgrade(req) {
-    render(wr, req)
-  } else if req.URL.Path == "/ready" {
-    ready()
-  } else if req.URL.Path == "/" {
-    html(wr, req)
-  } else if strings.Contains(req.URL.Path, "/javascript/") {
-    javascript(wr, req)
-  }  else if strings.Contains(req.URL.Path, "/stylesheets/") {
-    stylesheets(wr, req)
-  }  else if strings.Contains(req.URL.Path, "/canvas/") {
-    canvas(wr, req)
+  // send projector file
+  projectorFileData, err := os.ReadFile(pathForFilename(projectorFileName))
+  if err != nil {
+    log.Print("failed to read:", projectorFileName)
+  } else {
+    connManager.broadcast([]byte(projectorFileData))
   }
 }
 
@@ -242,16 +229,33 @@ func ensureLocalThreejs() string {
   return local_threejs
 }
 
+// router
+func router(wr http.ResponseWriter, req *http.Request) {
+  defer req.Body.Close()
+
+  if websocket.IsWebSocketUpgrade(req) {
+    renderWebsockets(wr, req)
+  } else if req.URL.Path == "/ready" {
+    ready()
+  } else if req.URL.Path == "/" {
+    html(wr, req)
+  } else if strings.Contains(req.URL.Path, "/javascript/") {
+    javascript(wr, req)
+  }  else if strings.Contains(req.URL.Path, "/stylesheets/") {
+    stylesheets(wr, req)
+  }  else if strings.Contains(req.URL.Path, "/canvas/") {
+    canvas(wr, req)
+  }
+}
+
 func main() {
   indexHtmlTemplate = template.Must(template.ParseFiles(pathForFilename("index.html")))
   ensureLocalThreejs()
-  http.ListenAndServe(
-    // disable lan access
-    // "0.0.0.0:"+port,
-    ":"+port,
-    h2c.NewHandler(
-      http.HandlerFunc(handler),
-      &http2.Server{},
-    ),
-  )
+  localhostOnly, exists := os.LookupEnv("LOCALHOST_ONLY")
+  var serveUrl = "127.0.0.1:8080"
+  if exists && localhostOnly != "true" {
+    serveUrl = ":8080"
+  }
+
+	log.Fatal(http.ListenAndServe(serveUrl, http.HandlerFunc(router)))
 }

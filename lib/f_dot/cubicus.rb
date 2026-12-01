@@ -22,7 +22,8 @@ module FDot
         :f_dot_go,
         :"index.html",
         :javascript,
-        :stylesheets
+        :stylesheets,
+        :projector
       ]
 
       attr_accessor :ws_thread
@@ -30,8 +31,6 @@ module FDot
       attr_accessor :is_running
       attr_accessor :original_stdout
       attr_accessor :controls_delegate
-
-      FOLDER_NAME = ".cubicus"
 
       GO_SERVER_BASENAME = "f_dot.go"
 
@@ -43,27 +42,38 @@ module FDot
       end
 
       def start_ws_thread
-        self.ws_thread&.exit
-        self.ws_thread&.kill
+        self.class.run_exit_cleanup!
 
         prepare_f_dot_go!
 
-        FDot::Based::Interface.instance.display_mode = FDot::DISPLAY_MODES[:websockets]
         go_server_path = self.class.path_for_file(:f_dot_go)
 
         self.original_stdout = $stdout
-        $stdout.reopen(self.class.path_for_file(:display), "w")
-        $stdout.sync = true
-
         raise "missing ENV['LOCAL_THREEJS']!" if ENV["LOCAL_THREEJS"].nil? ||
           !Dir.exist?(ENV["LOCAL_THREEJS"])
 
+        go_server_run_command = [
+          "LOCAL_THREEJS=#{ENV["LOCAL_THREEJS"]}",
+          "#{go_server_path} > #{go_server_path}.log 2>&1 &"
+        ].join(" ")
+
         self.ws_thread = Thread.new do
-          puts "LOCAL_THREEJS=#{ENV["LOCAL_THREEJS"]} #{go_server_path} > #{go_server_path}.log 2>&1".split(" ").join("\n")
-          system(
-            "LOCAL_THREEJS=#{ENV["LOCAL_THREEJS"]} #{go_server_path} > #{go_server_path}.log 2>&1"
-          )
+          puts "starting go server..."
+          puts go_server_run_command.gsub(File.expand_path(Dir.pwd), "")
+          FDot::Based::Interface.instance.display_mode = FDot::DISPLAY_MODES[:websockets]
+          system(go_server_run_command)
+          $stdout.reopen(self.class.path_for_file(:display), "w")
+          $stdout.sync = true
+          while FDot::Based::Cubicus.is_running? do
+            sleep(4)
+            unless FDot::Based::Cubicus.is_running?
+              puts "restarting in ws_thread..."
+              puts go_server_run_command.gsub(File.expand_path(Dir.pwd), "")
+              system(go_server_run_command)
+            end
+          end
         end
+
       end
 
       def self.run_exit_cleanup!
@@ -78,7 +88,7 @@ module FDot
         end
 
         self.write_open_system!
-        system("pkill f_dot_go") # todo: daemonize
+        ps_aux_f_dot_pids.each{|i| puts `kill -3 #{i}`}
         self.instance.ws_thread&.exit
         self.instance.ws_thread&.kill
         self.instance.ws_thread = nil
@@ -87,7 +97,14 @@ module FDot
         end
       end
 
+      def self.is_running?
+        self.ps_aux_f_dot_pids.count > 1
+      end
+
       def self.read_input!
+        # clear last projector
+        FileUtils.rm_rf(self.path_for_file(:projector))
+        
         unless File.exist?(self.path_for_file(:input))
           raise "invalid #{__method__} file does not exist at #{self.path_for_file(:input)}!"
         end
@@ -130,6 +147,14 @@ module FDot
         $stdout.reopen(FDot::Based::Cubicus.path_for_file(:display), "w")
       end
 
+      def self.project_open_system(data)
+        # write current controls
+        File.open(self.path_for_file(:projector), "w") do |f|
+          f.write(data.to_json)
+          f.fsync
+        end
+      end
+
       def self.update_with(controls)
         input_value = nil
         Thread.new{
@@ -154,6 +179,10 @@ module FDot
 
       private
 
+      def self.ps_aux_f_dot_pids
+        `ps aux | grep f_dot_go | awk '{print $2}'`.split("\n")
+      end
+
       def prepare_f_dot_go!
         go_directory = File.join(
           FDot.gem_directory, "lib/go"
@@ -161,19 +190,25 @@ module FDot
         go_file_path = File.join(
           go_directory, FDot::Based::Cubicus::GO_SERVER_BASENAME
         )
+        puts __method__
+        puts "go_directory: #{go_directory}"
+        puts "go_file_path: #{go_file_path}"
 
         raise "#{go_file_path} is not a valid file path!" unless File.exist?(go_file_path)
 
+        f_dot_space_path_logable = FDot::Based.f_dot_space_path.gsub(
+          File.expand_path(Dir.pwd), ""
+        )
         puts "ensure index.html exists in .f_dot directory:"
-        puts "(#{File.join(go_directory, "index.html")}, #{FDot::Based.f_dot_space_path})"
+        puts "(File.join(go_directory, 'index.html'), #{f_dot_space_path_logable})"
         FileUtils.cp(File.join(go_directory, "index.html"), FDot::Based.f_dot_space_path)
 
         puts "ensure .f_dot/javascript directory exists:"
-        puts "(#{File.join(go_directory, "javascript")}, #{FDot::Based.f_dot_space_path})"
+        puts "(File.join(go_directory, 'javascript'), #{f_dot_space_path_logable})"
         FileUtils.cp_r(File.join(go_directory, "javascript"), FDot::Based.f_dot_space_path)
 
         puts "ensure .f_dot/stylesheets directory exists:"
-        puts "(#{File.join(go_directory, "stylesheets")}, #{FDot::Based.f_dot_space_path})"
+        puts "(File.join(go_directory, 'stylesheets'), #{f_dot_space_path_logable})"
         FileUtils.cp_r(File.join(go_directory, "stylesheets"), FDot::Based.f_dot_space_path)
 
         if File.exist?(self.class.path_for_file(:f_dot_go))
@@ -181,7 +216,8 @@ module FDot
           FileUtils.rm_rf("#{self.class.path_for_file(:f_dot_go)}.log")
         end
 
-        puts "system(go build -o #{self.class.path_for_file(:f_dot_go)} #{go_file_path})"
+        puts "go build"
+        puts "binary output file: #{f_dot_space_path_logable}/f_dot_go"
         system("go build -C #{go_directory} -o #{self.class.path_for_file(:f_dot_go)} #{go_file_path}")
 
         raise "failed to build #{self.class.path_for_file(:f_dot_go)}!" unless File.exist?(self.class.path_for_file(:f_dot_go))
