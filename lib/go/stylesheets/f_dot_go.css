@@ -10,15 +10,47 @@ html, body {
   position: relative;
   anchor-scope: all;
 }
-#browser_container, #canvas {
+#browser_container {
   position: fixed;
   top: 6vh;
   left: 0;
   right: 0;
-  bottom: 6vh;
+  bottom: 0;
 }
 #canvas {
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  #canvas_empty {
+    margin: 0vh 11vh;
+    text-align: center;
+    white-space: pre-line;
+    font-size: 2vh;
+    line-height: 8vh;
+  }
+
+  .glyph {
+    background: white;
+    color: black;
+    font-size: 1rem;
+    padding: 1rem;
+
+    &:hover {
+      border: dotted 1px blue;
+    }
+  }
+
+  /* .perspecticus {
+
+  } */
+
+  .objecticus {
+    background: darkgrey;
+    color: darkblue;
+  }
 }
 #browser {
   display: block;
@@ -41,6 +73,15 @@ html, body {
   bottom: 0;
   left: 0;
   right: 0;
+  top: unset;
+  transition-property: top;
+  transition-duration: 111ms;
+  transition-timing-function: ease-in;
+  transition-delay: 0s;
+
+  &.hidden {
+    top: 100vh;
+  }
 }
 #f_dot_menu_button {
   -webkit-user-select: none;

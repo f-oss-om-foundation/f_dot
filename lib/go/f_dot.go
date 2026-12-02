@@ -32,6 +32,7 @@ var indexHtmlTemplate = template.Must(template.New("").Parse("<html></html>"))
 var displayFileName = "display"
 var controlsFileName = "controls"
 var projectorFileName = "projector"
+var projectorInputFileName = "projector_input"
 var inputFileName = "input"
 var connManager = newConnManager()
 
@@ -138,8 +139,14 @@ func renderWebsockets(w http.ResponseWriter, req *http.Request) {
   for {
     select {
     case msg := <-messageChan:
-      log.Print("writing input ", msg.message)
-      os.WriteFile(pathForFilename(inputFileName), []byte(msg.message), 0644)
+      var inputFileToWrite = pathForFilename(inputFileName)
+      log.Print("checking input type...")
+      log.Print("is for projector input? ", strings.Contains(string(msg.message), "\"position\":{"))
+      if strings.Contains(string(msg.message), "\"position\":{") {
+        inputFileToWrite = pathForFilename(projectorInputFileName)
+      }
+      log.Print("writing input to ", inputFileToWrite)
+      os.WriteFile(inputFileToWrite, []byte(msg.message), 0644)
       if err != nil {
         log.Fatal(err)
       }
@@ -217,7 +224,7 @@ func pathForFilename(f string) string {
 }
 
 func pathForCanvasRequest(path string) string {
-  return filepath.Join(ensureLocalThreejs(), path) 
+  return filepath.Join(ensureLocalThreejs(), path)
 }
 
 func ensureLocalThreejs() string {

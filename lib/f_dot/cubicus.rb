@@ -23,22 +23,21 @@ module FDot
         :"index.html",
         :javascript,
         :stylesheets,
-        :projector
+        :projector,
+        :projector_input
       ]
 
       attr_accessor :ws_thread
       attr_accessor :controls
-      attr_accessor :is_running
       attr_accessor :original_stdout
-      attr_accessor :controls_delegate
+      attr_accessor :projector_writeback
 
       GO_SERVER_BASENAME = "f_dot.go"
 
       def initialize
-        self.is_running = false
         self.ws_thread = nil
         self.controls = {}
-        self.controls_delegate = nil
+        self.projector_writeback = Proc.new{|data| puts "implement me"}
       end
 
       def start_ws_thread
@@ -101,10 +100,29 @@ module FDot
         self.ps_aux_f_dot_pids.count > 1
       end
 
+      def self.check_projector_input!
+        if File.exist?(self.path_for_file(:projector_input))
+          raise "missing projector_writeback!" if self.instance.projector_writeback.nil?
+          projector_input = File.read(self.path_for_file(:projector_input))
+          if !projector_input.nil? &&
+            !projector_input.empty? &&
+            projector_input.kind_of?(String)
+
+            self.instance.projector_writeback.call(
+              JSON.parse(projector_input)
+            )
+            FileUtils.rm_rf(self.path_for_file(:projector_input))
+            system("curl -s http://localhost:8080/ready")
+          end
+        end
+      end
+
       def self.read_input!
         # clear last projector
         FileUtils.rm_rf(self.path_for_file(:projector))
-        
+
+        self.check_projector_input!
+
         unless File.exist?(self.path_for_file(:input))
           raise "invalid #{__method__} file does not exist at #{self.path_for_file(:input)}!"
         end
@@ -147,8 +165,10 @@ module FDot
         $stdout.reopen(FDot::Based::Cubicus.path_for_file(:display), "w")
       end
 
-      def self.project_open_system(data)
-        # write current controls
+      def self.project_open_system(data, projector_writeback)
+        self.instance.projector_writeback = projector_writeback
+
+        # write current projection data
         File.open(self.path_for_file(:projector), "w") do |f|
           f.write(data.to_json)
           f.fsync
@@ -169,6 +189,9 @@ module FDot
           # wait for user input
           while !File.exist?(FDot::Based::Cubicus.path_for_file(:input)) ||
             (File.read(FDot::Based::Cubicus.path_for_file(:input)) || "").empty?
+
+            FDot::Based::Cubicus.check_projector_input!
+            sleep(0.1)
           end
 
           input_value = FDot::Based::Cubicus.read_input!
