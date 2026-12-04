@@ -177,12 +177,15 @@ module FDot
           f.fsync
         end
 
-        # write processor serialized_state file
-        serialized_state_file_path = File.join(FDot::Based.f_dot_space_path, "processor_state.json")
-        File.open(serialized_state_file_path, "w") do |f|
-          f.write(FDot::Based::Processor.instance.serialized_state.to_json)
-          f.fsync
+        unless FDot::Based::Processor.instance.processing_mode == FDot::Based::Processor::MODES[:one_move]
+          # write processor serialized_state file
+          serialized_state_file_path = File.join(FDot::Based.f_dot_space_path, "processor_state.json")
+          File.open(serialized_state_file_path, "w") do |f|
+            f.write(FDot::Based::Processor.instance.serialized_state.to_json)
+            f.fsync
+          end
         end
+
         return true
       end
 

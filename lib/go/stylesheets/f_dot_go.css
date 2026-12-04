@@ -100,10 +100,10 @@ html, body {
   top: 0;
   left: 0;
   text-align: center;
-}
-#f_dot_menu_button:hover {
-  color: black;
-  background: white;
+  &:hover {
+    color: black;
+    background: white;
+  }
 }
 #f_dot_menu_container {
   z-index: 11;
@@ -119,36 +119,38 @@ html, body {
   transition-duration: 111ms;
   transition-timing-function: ease-in;
   transition-delay: 0s;
-}
-#f_dot_menu_container.hidden {
-  opacity: 0;
-}
-#f_dot_menu_container a {
-  font-size: 4vh;
-  margin: 1vw;
-  background: rgba(22,22 ,22, 0.77);
-  transition-property: margin;
-  transition-duration: 444ms;
-  transition-timing-function: ease-out;
-  transition-delay: 0s;
-  color: white;
-  text-decoration: none;
-  padding: 2vh 3vw;
-}
-#f_dot_menu_container a.baton {
-  background: black;
-  color: white;
-}
-#f_dot_menu_container a:hover {
-  background: rgba(255, 255, 255, 0.55);
-  color: black;
-  transition-property: color;
-  transition-duration: 222;
-  transition-timing-function: ease-out;
-  transition-delay: 0s;
-}
-#f_dot_menu_container.hidden a {
-  margin: -6vw;
+
+  &.hidden {
+    opacity: 0;
+    a {
+      margin: -14vh;
+    }
+  }
+
+  a {
+    font-size: 3vh;
+    margin: 1vw;
+    background: rgba(22,22 ,22, 0.77);
+    transition-property: margin;
+    transition-duration: 444ms;
+    transition-timing-function: ease-out;
+    transition-delay: 0s;
+    color: white;
+    text-decoration: none;
+    padding: 2vh;
+    &.baton {
+      background: black;
+      color: white;
+    }
+    &:hover {
+      background: rgba(255, 255, 255, 0.55);
+      color: black;
+      transition-property: color;
+      transition-duration: 222;
+      transition-timing-function: ease-out;
+      transition-delay: 0s;
+    }
+  }
 }
 div.display_text {
   overflow-y: auto;

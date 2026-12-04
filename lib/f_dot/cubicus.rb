@@ -37,7 +37,7 @@ module FDot
       def initialize
         self.ws_thread = nil
         self.controls = {}
-        self.projector_writeback = Proc.new{|data| puts "implement me"}
+        self.projector_writeback = nil
       end
 
       def start_ws_thread
@@ -102,7 +102,7 @@ module FDot
 
       def self.check_projector_input!
         if File.exist?(self.path_for_file(:projector_input))
-          raise "missing projector_writeback!" if self.instance.projector_writeback.nil?
+          return if self.instance.projector_writeback.nil?
           projector_input = File.read(self.path_for_file(:projector_input))
           if !projector_input.nil? &&
             !projector_input.empty? &&
